@@ -81,6 +81,7 @@ export function Scribe({ canSave = false }: { canSave?: boolean }) {
   const processAudio = async (blob: Blob) => {
     setProcessing(true);
     setResult(null);
+    setSavedId(null);
     try {
       const buf = await blob.arrayBuffer();
       // base64 in chunks to avoid stack overflow
