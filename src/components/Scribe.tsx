@@ -22,11 +22,16 @@ type ScribeResult = {
 const DEMO_NARRATION =
   "Tip: Try recording 'Patient reports a sore throat for 3 days, low fever, no cough. Exam shows red tonsils, no exudate. Likely viral pharyngitis. Recommend rest, fluids, ibuprofen. Return if fever above 102 or trouble swallowing.'";
 
-export function Scribe() {
+export function Scribe({ canSave = false }: { canSave?: boolean }) {
+  const { user } = useAuth();
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [result, setResult] = useState<ScribeResult | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [patientName, setPatientName] = useState("");
+  const [patientEmail, setPatientEmail] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
