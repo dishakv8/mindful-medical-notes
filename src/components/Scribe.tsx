@@ -207,6 +207,25 @@ export function Scribe({ canSave = false }: { canSave?: boolean }) {
             </div>
           </div>
 
+          {canSave && (
+            <Card className="p-4 md:p-5 bg-muted/30">
+              <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+                <div>
+                  <label className="text-xs text-muted-foreground">Patient name</label>
+                  <Input value={patientName} onChange={(e) => setPatientName(e.target.value)} placeholder="Jane Doe" />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground">Patient email (optional, to share)</label>
+                  <Input type="email" value={patientEmail} onChange={(e) => setPatientEmail(e.target.value)} placeholder="jane@example.com" />
+                </div>
+                <Button onClick={saveNote} disabled={saving || !!savedId}>
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                  {savedId ? "Saved" : "Save visit"}
+                </Button>
+              </div>
+            </Card>
+          )}
+
           <div className="grid lg:grid-cols-2 gap-6">
             {/* SOAP */}
             <Card className="overflow-hidden border-clinical/20">
