@@ -108,6 +108,44 @@ export function Scribe({ canSave = false }: { canSave?: boolean }) {
     }
   };
 
+  const saveNote = async () => {
+    if (!result || !user) return;
+    setSaving(true);
+    try {
+      let patient_id: string | null = null;
+      if (patientEmail.trim()) {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("user_id")
+          .eq("email", patientEmail.trim().toLowerCase())
+          .maybeSingle();
+        patient_id = prof?.user_id ?? null;
+        if (!patient_id) toast.message("Patient not registered yet — saving without link");
+      }
+      const { data, error } = await supabase
+        .from("visit_notes")
+        .insert({
+          doctor_id: user.id,
+          patient_id,
+          patient_name: patientName.trim() || null,
+          chief_complaint: result.chief_complaint,
+          transcript: result.transcript,
+          soap: result.soap,
+          patient_summary: result.patient_summary,
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      setSavedId(data.id);
+      toast.success("Visit note saved");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Save failed";
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
   return (
