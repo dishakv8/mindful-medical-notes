@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
-import { Mic, Square, Upload, Loader2, Stethoscope, HeartPulse, FileText, Sparkles, AlertTriangle } from "lucide-react";
+import { Mic, Square, Upload, Loader2, Stethoscope, HeartPulse, FileText, Sparkles, AlertTriangle, UserPlus, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -20,11 +22,15 @@ type ScribeResult = {
 const DEMO_NARRATION =
   "Tip: Try recording 'Patient reports a sore throat for 3 days, low fever, no cough. Exam shows red tonsils, no exudate. Likely viral pharyngitis. Recommend rest, fluids, ibuprofen. Return if fever above 102 or trouble swallowing.'";
 
-export function Scribe() {
+export function Scribe({ persistAsDoctor = false, onSaved }: { persistAsDoctor?: boolean; onSaved?: () => void } = {}) {
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [result, setResult] = useState<ScribeResult | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [patientEmail, setPatientEmail] = useState("");
+  const [patientNameInput, setPatientNameInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
@@ -90,6 +96,7 @@ export function Scribe() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setResult(data as ScribeResult);
+      setSaved(false);
       toast.success("Note generated");
     } catch (e) {
       console.error(e);
@@ -101,6 +108,51 @@ export function Scribe() {
   };
 
   const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+  const saveVisit = async () => {
+    if (!result) return;
+    setSaving(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error("Not signed in");
+
+      let patient_id: string | null = null;
+      let patient_name: string | null = patientNameInput.trim() || null;
+
+      if (patientEmail.trim()) {
+        const { data: found, error: findErr } = await supabase.rpc("find_patient_by_email", {
+          _email: patientEmail.trim(),
+        });
+        if (findErr) throw findErr;
+        const match = Array.isArray(found) ? found[0] : null;
+        if (!match) {
+          toast.error("No patient found with that email. They must sign up first.");
+          setSaving(false);
+          return;
+        }
+        patient_id = match.user_id;
+        patient_name = patient_name ?? match.full_name ?? match.email;
+      }
+
+      const { error } = await supabase.from("visit_notes").insert({
+        doctor_id: u.user.id,
+        patient_id,
+        patient_name,
+        chief_complaint: result.chief_complaint,
+        transcript: result.transcript,
+        soap: result.soap,
+        patient_summary: result.patient_summary,
+      });
+      if (error) throw error;
+      setSaved(true);
+      toast.success(patient_id ? "Visit saved and shared with patient" : "Visit saved");
+      onSaved?.();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save visit");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-10">
@@ -160,6 +212,36 @@ export function Scribe() {
               <Sparkles className="h-3.5 w-3.5" /> Assistive draft — review before signing
             </div>
           </div>
+
+          {persistAsDoctor && (
+            <Card className="p-5 border-dashed">
+              <div className="flex items-center gap-2 mb-3">
+                <UserPlus className="h-4 w-4 text-primary" />
+                <h3 className="font-display text-base">Link to a patient & save</h3>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pemail" className="text-xs">Patient email (optional)</Label>
+                  <Input id="pemail" type="email" placeholder="patient@example.com"
+                    value={patientEmail} onChange={(e) => setPatientEmail(e.target.value)} disabled={saving || saved} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pname" className="text-xs">Patient name (optional)</Label>
+                  <Input id="pname" placeholder="Display name"
+                    value={patientNameInput} onChange={(e) => setPatientNameInput(e.target.value)} disabled={saving || saved} />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-3">
+                If you provide an email, the patient will see this visit in their portal. Without an email, the note is stored in your records only.
+              </p>
+              <div className="mt-4 flex justify-end">
+                <Button onClick={saveVisit} disabled={saving || saved}>
+                  {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                  {saved ? "Saved" : "Save visit"}
+                </Button>
+              </div>
+            </Card>
+          )}
 
           <div className="grid lg:grid-cols-2 gap-6">
             {/* SOAP */}
