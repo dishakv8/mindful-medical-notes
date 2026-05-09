@@ -96,6 +96,7 @@ export function Scribe({ persistAsDoctor = false, onSaved }: { persistAsDoctor?:
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setResult(data as ScribeResult);
+      setSaved(false);
       toast.success("Note generated");
     } catch (e) {
       console.error(e);
@@ -107,6 +108,51 @@ export function Scribe({ persistAsDoctor = false, onSaved }: { persistAsDoctor?:
   };
 
   const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+  const saveVisit = async () => {
+    if (!result) return;
+    setSaving(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error("Not signed in");
+
+      let patient_id: string | null = null;
+      let patient_name: string | null = patientNameInput.trim() || null;
+
+      if (patientEmail.trim()) {
+        const { data: found, error: findErr } = await supabase.rpc("find_patient_by_email", {
+          _email: patientEmail.trim(),
+        });
+        if (findErr) throw findErr;
+        const match = Array.isArray(found) ? found[0] : null;
+        if (!match) {
+          toast.error("No patient found with that email. They must sign up first.");
+          setSaving(false);
+          return;
+        }
+        patient_id = match.user_id;
+        patient_name = patient_name ?? match.full_name ?? match.email;
+      }
+
+      const { error } = await supabase.from("visit_notes").insert({
+        doctor_id: u.user.id,
+        patient_id,
+        patient_name,
+        chief_complaint: result.chief_complaint,
+        transcript: result.transcript,
+        soap: result.soap,
+        patient_summary: result.patient_summary,
+      });
+      if (error) throw error;
+      setSaved(true);
+      toast.success(patient_id ? "Visit saved and shared with patient" : "Visit saved");
+      onSaved?.();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save visit");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-10">
