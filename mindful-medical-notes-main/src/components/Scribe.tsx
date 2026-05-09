@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
-import { Mic, Square, Upload, Loader2, Stethoscope, HeartPulse, FileText, Sparkles, AlertTriangle } from "lucide-react";
+import { Mic, Square, Upload, Loader2, Stethoscope, HeartPulse, FileText, Sparkles, AlertTriangle, UserPlus, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
