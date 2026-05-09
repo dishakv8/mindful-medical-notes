@@ -1,11 +1,9 @@
 import { useRef, useState } from "react";
-import { Mic, Square, Upload, Loader2, Stethoscope, HeartPulse, FileText, Sparkles, AlertTriangle, Save } from "lucide-react";
+import { Mic, Square, Upload, Loader2, Stethoscope, HeartPulse, FileText, Sparkles, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
 
 type ScribeResult = {
   chief_complaint: string;
@@ -22,16 +20,11 @@ type ScribeResult = {
 const DEMO_NARRATION =
   "Tip: Try recording 'Patient reports a sore throat for 3 days, low fever, no cough. Exam shows red tonsils, no exudate. Likely viral pharyngitis. Recommend rest, fluids, ibuprofen. Return if fever above 102 or trouble swallowing.'";
 
-export function Scribe({ canSave = false }: { canSave?: boolean }) {
-  const { user } = useAuth();
+export function Scribe() {
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [result, setResult] = useState<ScribeResult | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const [patientName, setPatientName] = useState("");
-  const [patientEmail, setPatientEmail] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [savedId, setSavedId] = useState<string | null>(null);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
@@ -81,7 +74,6 @@ export function Scribe({ canSave = false }: { canSave?: boolean }) {
   const processAudio = async (blob: Blob) => {
     setProcessing(true);
     setResult(null);
-    setSavedId(null);
     try {
       const buf = await blob.arrayBuffer();
       // base64 in chunks to avoid stack overflow
@@ -105,44 +97,6 @@ export function Scribe({ canSave = false }: { canSave?: boolean }) {
       toast.error(msg);
     } finally {
       setProcessing(false);
-    }
-  };
-
-  const saveNote = async () => {
-    if (!result || !user) return;
-    setSaving(true);
-    try {
-      let patient_id: string | null = null;
-      if (patientEmail.trim()) {
-        const { data: prof } = await supabase
-          .from("profiles")
-          .select("user_id")
-          .eq("email", patientEmail.trim().toLowerCase())
-          .maybeSingle();
-        patient_id = prof?.user_id ?? null;
-        if (!patient_id) toast.message("Patient not registered yet — saving without link");
-      }
-      const { data, error } = await supabase
-        .from("visit_notes")
-        .insert({
-          doctor_id: user.id,
-          patient_id,
-          patient_name: patientName.trim() || null,
-          chief_complaint: result.chief_complaint,
-          transcript: result.transcript,
-          soap: result.soap,
-          patient_summary: result.patient_summary,
-        })
-        .select("id")
-        .single();
-      if (error) throw error;
-      setSavedId(data.id);
-      toast.success("Visit note saved");
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "Save failed";
-      toast.error(msg);
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -206,25 +160,6 @@ export function Scribe({ canSave = false }: { canSave?: boolean }) {
               <Sparkles className="h-3.5 w-3.5" /> Assistive draft — review before signing
             </div>
           </div>
-
-          {canSave && (
-            <Card className="p-4 md:p-5 bg-muted/30">
-              <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
-                <div>
-                  <label className="text-xs text-muted-foreground">Patient name</label>
-                  <Input value={patientName} onChange={(e) => setPatientName(e.target.value)} placeholder="Jane Doe" />
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Patient email (optional, to share)</label>
-                  <Input type="email" value={patientEmail} onChange={(e) => setPatientEmail(e.target.value)} placeholder="jane@example.com" />
-                </div>
-                <Button onClick={saveNote} disabled={saving || !!savedId}>
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
-                  {savedId ? "Saved" : "Save visit"}
-                </Button>
-              </div>
-            </Card>
-          )}
 
           <div className="grid lg:grid-cols-2 gap-6">
             {/* SOAP */}
