@@ -243,6 +243,7 @@ export function Scribe({ persistAsDoctor = false, onSaved }: { persistAsDoctor?:
             </Card>
           )}
 
+          <div className="grid lg:grid-cols-2 gap-6">
             {/* SOAP */}
             <Card className="overflow-hidden border-clinical/20">
               <div className="bg-clinical text-clinical-foreground px-6 py-4 flex items-center gap-2">
