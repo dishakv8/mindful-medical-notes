@@ -213,7 +213,36 @@ export function Scribe({ persistAsDoctor = false, onSaved }: { persistAsDoctor?:
             </div>
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-6">
+          {persistAsDoctor && (
+            <Card className="p-5 border-dashed">
+              <div className="flex items-center gap-2 mb-3">
+                <UserPlus className="h-4 w-4 text-primary" />
+                <h3 className="font-display text-base">Link to a patient & save</h3>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pemail" className="text-xs">Patient email (optional)</Label>
+                  <Input id="pemail" type="email" placeholder="patient@example.com"
+                    value={patientEmail} onChange={(e) => setPatientEmail(e.target.value)} disabled={saving || saved} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pname" className="text-xs">Patient name (optional)</Label>
+                  <Input id="pname" placeholder="Display name"
+                    value={patientNameInput} onChange={(e) => setPatientNameInput(e.target.value)} disabled={saving || saved} />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-3">
+                If you provide an email, the patient will see this visit in their portal. Without an email, the note is stored in your records only.
+              </p>
+              <div className="mt-4 flex justify-end">
+                <Button onClick={saveVisit} disabled={saving || saved}>
+                  {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                  {saved ? "Saved" : "Save visit"}
+                </Button>
+              </div>
+            </Card>
+          )}
+
             {/* SOAP */}
             <Card className="overflow-hidden border-clinical/20">
               <div className="bg-clinical text-clinical-foreground px-6 py-4 flex items-center gap-2">
